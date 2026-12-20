@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>산책로 목록 | WALKABLE</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+    <header>
+        <h1>WALKABLE</h1>
+        <p>Find Your Perfect Walk</p>
+        <a href="/">HOME</a>
+    </header>
+
+    <main>
+        <h2>산책로 둘러보기</h2>
+        <p>현재 등록된 산책로를 확인해 보세요.</p>
+
+        <section class="trail-list">
+            <% trails.forEach(trail => { %>
+                <article class="trail-card">
+                    <h3><%= trail.name %></h3>
+                    <p><%= trail.address %></p>
+                    <p>거리: <%= trail.length_km %>km</p>
+                    <p>난이도: <%= trail.difficulty %></p>
+                    <p><%= trail.description %></p>
+                </article>
+            <% }) %>
+
+            <% if (trails.length === 0) { %>
+                <p>등록된 산책로가 없습니다.</p>
+            <% } %>
+        </section>
+    </main>
+
+</body>
+</html>
