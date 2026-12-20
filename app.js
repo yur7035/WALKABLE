@@ -13,44 +13,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// 두 위치 사이의 직선거리 계산 (km)
-function calculateDistance(lat1, lon1, lat2, lon2) {
-    const R = 6371;
-    const toRad = degree => degree * Math.PI / 180;
-
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-
-    const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) *
-        Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) ** 2;
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return R * c;
-}
-
-// DB 조회 결과를 객체 배열로 변환
-function convertRows(result) {
-    if (!result || result.length === 0) {
-        return [];
-    }
-
-    const columns = result[0].columns;
-
-    return result[0].values.map(row => {
-        const item = {};
-
-        columns.forEach((column, index) => {
-            item[column] = row[index];
-        });
-
-        return item;
-    });
-}
-
 // 도보 거리와 예상 시간 계산
 function getWalkingInfo(straightDistance) {
     // 실제 도로·보행로 경로가 아닌 추정값
@@ -72,7 +34,11 @@ function getWalkingInfo(straightDistance) {
 function checkToilet(facilities) {
     const text = (facilities || '').toLowerCase();
 
-    if (text.includes('화장실') || text.includes('toilet') || text.includes('restroom')) {
+    if (
+        text.includes('화장실') ||
+        text.includes('toilet') ||
+        text.includes('restroom')
+    ) {
         return '있음';
     }
 
@@ -159,6 +125,7 @@ app.post('/api/nearby-trails', async (req, res) => {
         const latitude = Number(req.body.latitude);
         const longitude = Number(req.body.longitude);
 
+        // 위치 정보 유효성 검사
         if (
             !Number.isFinite(latitude) ||
             !Number.isFinite(longitude) ||
@@ -173,127 +140,175 @@ app.post('/api/nearby-trails', async (req, res) => {
             });
         }
 
-        const { db } = await connectDB();
+        // Neon PostgreSQL 연결
+        const { pool } = await connectDB();
 
-        let places = [];
-
-        // 숲길 입구 데이터 조회
-        const trailResult = db.exec(`
-            SELECT
-                name,
-                address,
-                latitude,
-                longitude,
-                length_km,
-                difficulty,
-                description
-            FROM trails
-        `);
-
-        const trails = convertRows(trailResult);
-
-        for (const trail of trails) {
-            const distance = calculateDistance(
-                latitude,
-                longitude,
-                Number(trail.latitude),
-                Number(trail.longitude)
-            );
-
-            const walkingInfo = getWalkingInfo(distance);
-
-            places.push({
-                type: '숲길',
-                name: trail.name,
-                address: trail.address || '주소 정보 없음',
-                description: trail.description || '주변에서 이용할 수 있는 숲길 입구입니다.',
-                distance: Number(distance.toFixed(2)),
-                walkingDistance: walkingInfo.walkingDistance,
-                walkingMinutes: walkingInfo.walkingMinutes,
-                toilet: '정보 없음',
-                advantages: getTrailAdvantages(trail),
-                length: trail.length_km,
-                difficulty: trail.difficulty,
-                latitude: trail.latitude,
-                longitude: trail.longitude
-            });
-        }
-
-        // 공원 테이블 존재 여부 확인
-        const tableCheck = db.exec(`
-            SELECT name
-            FROM sqlite_master
-            WHERE type = 'table' AND name = 'parks'
-        `);
-
-        // 공원 데이터 조회
-        if (tableCheck.length > 0 && tableCheck[0].values.length > 0) {
-            const parkResult = db.exec(`
+        // 공원과 숲길을 통합하고 PostgreSQL에서 거리 계산
+        const query = `
+            WITH places AS (
+                -- 숲길 입구 데이터
                 SELECT
+                    'trail'::TEXT AS source_type,
+                    '숲길'::TEXT AS type,
                     name,
-                    park_type,
-                    road_address,
-                    parcel_address,
+                    COALESCE(
+                        NULLIF(address, ''),
+                        '주소 정보 없음'
+                    ) AS address,
+                    COALESCE(
+                        NULLIF(description, ''),
+                        '주변에서 이용할 수 있는 숲길 입구입니다.'
+                    ) AS description,
                     latitude,
                     longitude,
+                    length_km,
+                    difficulty,
+                    NULL::TEXT AS park_type,
+                    NULL::TEXT AS sports_facilities,
+                    NULL::TEXT AS play_facilities,
+                    NULL::TEXT AS convenience_facilities,
+                    NULL::TEXT AS culture_facilities,
+                    NULL::TEXT AS other_facilities
+                FROM trails
+                WHERE latitude IS NOT NULL
+                  AND longitude IS NOT NULL
+                  AND latitude BETWEEN -90 AND 90
+                  AND longitude BETWEEN -180 AND 180
+
+                UNION ALL
+
+                -- 공원 데이터
+                SELECT
+                    'park'::TEXT AS source_type,
+                    COALESCE(
+                        NULLIF(park_type, ''),
+                        '공원'
+                    ) AS type,
+                    name,
+                    COALESCE(
+                        NULLIF(road_address, ''),
+                        NULLIF(parcel_address, ''),
+                        '주소 정보 없음'
+                    ) AS address,
+                    '공원 종류와 등록된 시설 정보를 바탕으로 안내합니다.' AS description,
+                    latitude,
+                    longitude,
+                    NULL::DOUBLE PRECISION AS length_km,
+                    NULL::TEXT AS difficulty,
+                    park_type,
                     sports_facilities,
                     play_facilities,
                     convenience_facilities,
                     culture_facilities,
                     other_facilities
                 FROM parks
-            `);
+                WHERE latitude IS NOT NULL
+                  AND longitude IS NOT NULL
+                  AND latitude BETWEEN -90 AND 90
+                  AND longitude BETWEEN -180 AND 180
+            ),
 
-            const parks = convertRows(parkResult);
+            distances AS (
+                SELECT
+                    *,
+                    6371 * 2 * ASIN(
+                        SQRT(
+                            LEAST(
+                                1.0,
+                                GREATEST(
+                                    0.0,
+                                    POWER(
+                                        SIN(
+                                            RADIANS(latitude - $1) / 2
+                                        ),
+                                        2
+                                    ) +
+                                    COS(RADIANS($1)) *
+                                    COS(RADIANS(latitude)) *
+                                    POWER(
+                                        SIN(
+                                            RADIANS(longitude - $2) / 2
+                                        ),
+                                        2
+                                    )
+                                )
+                            )
+                        )
+                    ) AS distance
+                FROM places
+            )
 
-            for (const park of parks) {
-                const distance = calculateDistance(
-                    latitude,
-                    longitude,
-                    Number(park.latitude),
-                    Number(park.longitude)
-                );
+            SELECT
+                *,
+                COUNT(*) OVER() AS total_count
+            FROM distances
+            ORDER BY distance ASC
+            LIMIT 10
+        `;
 
-                const walkingInfo = getWalkingInfo(distance);
+        // 가까운 장소 10개 조회
+        const result = await pool.query(query, [
+            latitude,
+            longitude
+        ]);
 
-                const facilities = [
-                    park.sports_facilities,
-                    park.play_facilities,
-                    park.convenience_facilities,
-                    park.culture_facilities,
-                    park.other_facilities
-                ].filter(Boolean).join(', ');
+        // 조회 결과 가공
+        const places = result.rows.map(place => {
+            const distance = Number(place.distance);
+            const walkingInfo = getWalkingInfo(distance);
 
-                places.push({
-                    type: park.park_type || '공원',
-                    name: park.name,
-                    address:
-                        park.road_address ||
-                        park.parcel_address ||
-                        '주소 정보 없음',
-                    description: '공원 종류와 등록된 시설 정보를 바탕으로 안내합니다.',
-                    distance: Number(distance.toFixed(2)),
-                    walkingDistance: walkingInfo.walkingDistance,
-                    walkingMinutes: walkingInfo.walkingMinutes,
-                    toilet: checkToilet(facilities),
-                    advantages: getParkAdvantages(park),
-                    facilities: facilities || '등록된 시설 정보 없음',
-                    latitude: park.latitude,
-                    longitude: park.longitude
-                });
-            }
-        }
+            const facilities = [
+                place.sports_facilities,
+                place.play_facilities,
+                place.convenience_facilities,
+                place.culture_facilities,
+                place.other_facilities
+            ].filter(Boolean).join(', ');
 
-        // 가까운 장소부터 정렬
-        places.sort((a, b) => a.distance - b.distance);
+            const isTrail = place.source_type === 'trail';
 
-        // 가까운 장소 10개 전달
-        const recommendedPlaces = places.slice(0, 10);
+            return {
+                type: place.type,
+                name: place.name,
+                address: place.address,
+                description: place.description,
+
+                distance: Number(distance.toFixed(2)),
+                walkingDistance: walkingInfo.walkingDistance,
+                walkingMinutes: walkingInfo.walkingMinutes,
+
+                toilet: isTrail
+                    ? '정보 없음'
+                    : checkToilet(facilities),
+
+                advantages: isTrail
+                    ? getTrailAdvantages(place)
+                    : getParkAdvantages(place),
+
+                ...(isTrail
+                    ? {
+                        length: place.length_km,
+                        difficulty: place.difficulty
+                    }
+                    : {
+                        facilities:
+                            facilities || '등록된 시설 정보 없음'
+                    }),
+
+                latitude: place.latitude,
+                longitude: place.longitude
+            };
+        });
+
+        // 전체 검색 대상 개수
+        const totalCount = result.rows.length > 0
+            ? Number(result.rows[0].total_count)
+            : 0;
 
         res.json({
             success: true,
-            totalCount: places.length,
-            places: recommendedPlaces
+            totalCount,
+            places
         });
 
     } catch (error) {
@@ -312,8 +327,11 @@ async function startServer() {
         await connectDB();
 
         app.listen(PORT, () => {
-            console.log(`WALKABLE 서버 실행 중: http://localhost:${PORT}`);
+            console.log(
+                `WALKABLE 서버 실행 중: http://localhost:${PORT}`
+            );
         });
+
     } catch (error) {
         console.error('서버 실행 실패:', error);
     }
