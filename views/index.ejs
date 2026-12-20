@@ -7,16 +7,16 @@
     <title>WALKABLE</title>
 
     <link rel="stylesheet" href="/style.css">
-
     <link
         rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     >
 
     <style>
-        #recommend-section {
+        #recommend-section,
+        #environment-section {
             max-width: 650px;
-            margin: 35px auto;
+            margin: 25px auto;
             padding: 25px;
             background: white;
             border-radius: 18px;
@@ -24,15 +24,17 @@
             text-align: left;
         }
 
-        #recommend-section h2 {
+        #recommend-section h2,
+        #environment-section h2 {
             color: #52785c;
             margin-bottom: 10px;
         }
 
-        #recommend-message {
+        #recommend-message,
+        .environment-message {
             color: #829183;
             font-size: 14px;
-            margin-bottom: 20px;
+            margin: 8px 0 16px;
         }
 
         .trail-card {
@@ -204,8 +206,76 @@
             color: #829183;
         }
 
+        /* 날씨 및 자외선 */
+        .environment-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .environment-card {
+            padding: 18px;
+            background: #f6f8f4;
+            border: 1px solid #e7eee5;
+            border-radius: 13px;
+        }
+
+        .environment-card h3 {
+            margin: 0 0 13px;
+            color: #52785c;
+            font-size: 15px;
+        }
+
+        .environment-main {
+            color: #3e6749;
+            font-size: 27px;
+            font-weight: bold;
+        }
+
+        .environment-unit {
+            color: #829183;
+            font-size: 12px;
+        }
+
+        .environment-grade {
+            display: inline-block;
+            margin-top: 9px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: #e1ebdf;
+            color: #426c4c;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .environment-grade.high {
+            background: #fce9dc;
+            color: #b45a2c;
+        }
+
+        .environment-grade.danger {
+            background: #f6dede;
+            color: #a33b3b;
+        }
+
+        .environment-detail {
+            margin-top: 13px;
+            color: #657568;
+            font-size: 12px;
+            line-height: 1.8;
+            white-space: pre-line;
+        }
+
+        .environment-card .sub-info {
+            margin-top: 12px;
+            color: #829183;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
         @media (max-width: 600px) {
-            #recommend-section {
+            #recommend-section,
+            #environment-section {
                 margin: 25px 10px;
                 padding: 18px;
             }
@@ -213,6 +283,10 @@
             #location-result {
                 margin: 25px 10px;
                 padding: 18px;
+            }
+
+            .environment-cards {
+                grid-template-columns: 1fr;
             }
         }
     </style>
@@ -264,6 +338,64 @@
             <p id="location-guide"></p>
 
         </div>
+
+        <!-- 현재 날씨 및 자외선 정보 -->
+        <section id="environment-section" style="display:none;">
+
+            <h2>현재 주변 환경</h2>
+
+            <p class="environment-message" id="environment-message">
+                현재 위치의 날씨와 자외선 정보를 확인하고 있어요.
+            </p>
+
+            <div class="environment-cards">
+
+                <!-- 날씨 -->
+                <div class="environment-card">
+
+                    <h3>현재 날씨</h3>
+
+                    <div>
+                        <span class="environment-main" id="weather-temperature">--</span>
+                        <span class="environment-unit">℃</span>
+                    </div>
+
+                    <span class="environment-grade" id="weather-sky">
+                        조회 중
+                    </span>
+
+                    <div class="environment-detail" id="weather-detail">
+                        날씨 정보를 불러오는 중입니다.
+                    </div>
+
+                    <div class="sub-info" id="weather-time"></div>
+
+                </div>
+
+                <!-- 자외선 -->
+                <div class="environment-card">
+
+                    <h3>자외선 지수</h3>
+
+                    <div>
+                        <span class="environment-main" id="uv-value">--</span>
+                    </div>
+
+                    <span class="environment-grade" id="uv-grade">
+                        조회 중
+                    </span>
+
+                    <div class="environment-detail" id="uv-detail">
+                        자외선 정보를 불러오는 중입니다.
+                    </div>
+
+                    <div class="sub-info" id="uv-time"></div>
+
+                </div>
+
+            </div>
+
+        </section>
 
         <section id="recommend-section" style="display:none;">
 
@@ -380,6 +512,8 @@
 
                     setTimeout(() => map.invalidateSize(), 100);
 
+                    searchWeather();
+                    searchUvIndex();
                     searchNearbyTrails();
 
                 },
@@ -421,6 +555,8 @@
 
             map.getContainer().style.cursor = '';
 
+            searchWeather();
+            searchUvIndex();
             searchNearbyTrails();
 
         }
@@ -433,6 +569,152 @@
 
             document.getElementById('map-link').href =
                 `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+        }
+
+        // 날씨 조회
+        async function searchWeather() {
+
+            const section =
+                document.getElementById('environment-section');
+
+            const message =
+                document.getElementById('environment-message');
+
+            section.style.display = 'block';
+
+            message.innerText =
+                '현재 위치의 날씨와 자외선 정보를 확인하고 있어요.';
+
+            document.getElementById('weather-temperature').innerText = '--';
+            document.getElementById('weather-sky').innerText = '조회 중';
+            document.getElementById('weather-detail').innerText =
+                '날씨 정보를 불러오는 중입니다.';
+            document.getElementById('weather-time').innerText = '';
+
+            try {
+
+                const response = await fetch('/api/weather', {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        latitude: selectedPosition[0],
+                        longitude: selectedPosition[1]
+                    })
+
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.detail || data.message || '날씨 조회에 실패했습니다.'
+                    );
+                }
+
+                document.getElementById('weather-temperature').innerText =
+                    data.temperature ?? '-';
+
+                document.getElementById('weather-sky').innerText =
+                    data.sky || '정보 없음';
+
+                document.getElementById('weather-detail').innerText =
+                    `습도: ${data.humidity ?? '-'}%` +
+                    `\n강수확률: ${data.precipitationProbability ?? '-'}%` +
+                    `\n강수 상태: ${data.precipitation || '정보 없음'}` +
+                    `\n1시간 강수량: ${data.rainfall ?? '-'}mm`;
+
+                document.getElementById('weather-time').innerText =
+                    `지역: ${data.region || '정보 없음'}` +
+                    `\n현황 기준 시각: ${data.observedTime || '정보 없음'}`;
+
+            } catch (error) {
+
+                document.getElementById('weather-sky').innerText = '조회 실패';
+
+                document.getElementById('weather-detail').innerText =
+                    error.message;
+
+                console.error('날씨 조회 오류:', error);
+
+            }
+
+        }
+
+        // 자외선 지수 조회
+        async function searchUvIndex() {
+
+            document.getElementById('uv-value').innerText = '--';
+            document.getElementById('uv-grade').innerText = '조회 중';
+            document.getElementById('uv-detail').innerText =
+                '자외선 정보를 불러오는 중입니다.';
+            document.getElementById('uv-time').innerText = '';
+
+            try {
+
+                const response = await fetch('/api/uv-index', {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        latitude: selectedPosition[0],
+                        longitude: selectedPosition[1]
+                    })
+
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.detail || data.message || '자외선 조회에 실패했습니다.'
+                    );
+                }
+
+                document.getElementById('uv-value').innerText =
+                    data.value ?? '-';
+
+                const gradeElement =
+                    document.getElementById('uv-grade');
+
+                gradeElement.innerText = data.grade || '정보 없음';
+                gradeElement.className = 'environment-grade';
+
+                if (
+                    data.grade === '높음' ||
+                    data.grade === '매우 높음'
+                ) {
+                    gradeElement.classList.add('high');
+                } else if (data.grade === '위험') {
+                    gradeElement.classList.add('danger');
+                }
+
+                document.getElementById('uv-detail').innerText =
+                    `${data.province || ''} ${data.region || ''}` +
+                    '\n야외활동 전 자외선 지수를 확인해 주세요.';
+
+                document.getElementById('uv-time').innerText =
+                    `자료 발생 시각: ${data.dataTime || '정보 없음'}`;
+
+            } catch (error) {
+
+                document.getElementById('uv-grade').innerText = '조회 실패';
+
+                document.getElementById('uv-detail').innerText =
+                    error.message;
+
+                console.error('자외선 조회 오류:', error);
+
+            }
 
         }
 
@@ -460,7 +742,6 @@
             card.appendChild(address);
             card.appendChild(description);
 
-            // 도보 정보
             const walkingInfo = document.createElement('div');
             walkingInfo.className = 'walking-info';
 
@@ -497,7 +778,6 @@
 
             card.appendChild(walkingInfo);
 
-            // 화장실 정보
             const toilet = document.createElement('span');
             toilet.className = 'toilet-info';
             toilet.innerText =
@@ -507,7 +787,6 @@
 
             card.appendChild(toilet);
 
-            // 추천 이유
             const advantageBox = document.createElement('div');
             advantageBox.className = 'advantage-box';
 
@@ -538,7 +817,6 @@
 
             card.appendChild(advantageBox);
 
-            // 등록된 시설 정보
             if (place.facilities) {
                 const facilities = document.createElement('p');
                 facilities.className = 'facility-info';
@@ -546,7 +824,6 @@
                 card.appendChild(facilities);
             }
 
-            // 숲길 길이와 난이도
             if (place.type === '숲길') {
 
                 if (place.length != null) {
@@ -621,7 +898,6 @@
                     return;
                 }
 
-                // 가장 최근 검색 결과 10곳 저장
                 saveRecentResults(data.places);
 
                 message.innerText =
