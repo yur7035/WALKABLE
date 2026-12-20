@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>최근 검색 결과 | WALKABLE</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        #recent-section {
+            max-width: 650px;
+            margin: 35px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 18px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.06);
+            text-align: left;
+        }
+
+        #recent-section h2 {
+            color: #52785c;
+            margin-bottom: 10px;
+        }
+
+        #recent-date {
+            color: #829183;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
+        .trail-card {
+            padding: 20px;
+            margin-top: 16px;
+            background: #f6f8f4;
+            border-radius: 15px;
+            border: 1px solid #e7eee5;
+        }
+
+        .trail-card h3 {
+            color: #3e6749;
+            margin: 5px 0 10px;
+            font-size: 19px;
+        }
+
+        .trail-card p {
+            margin: 7px 0;
+            font-size: 14px;
+            color: #657568;
+            line-height: 1.6;
+            word-break: keep-all;
+        }
+
+        .place-type {
+            display: inline-block;
+            padding: 5px 11px;
+            background: #e1ebdf;
+            color: #426c4c;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .walking-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin: 15px 0;
+        }
+
+        .walking-item {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            background: white;
+            border: 1px solid #e5ece3;
+            border-radius: 11px;
+        }
+
+        .walking-item small {
+            display: block;
+            color: #829183;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .walking-item strong {
+            color: #3e6749;
+            font-size: 16px;
+        }
+
+        .toilet-info {
+            display: inline-block;
+            margin: 3px 0 12px;
+            padding: 6px 10px;
+            background: #edf2eb;
+            color: #52785c;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .advantage-box {
+            margin-top: 12px;
+            padding: 13px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .advantage-title {
+            margin-bottom: 8px;
+            color: #52785c;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .advantage-list {
+            margin: 0;
+            padding-left: 20px;
+            color: #657568;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .facility-info {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #e7eee5;
+            font-size: 12px !important;
+            color: #829183 !important;
+        }
+
+        .empty-message {
+            padding: 35px 15px;
+            text-align: center;
+            color: #829183;
+            background: #f6f8f4;
+            border-radius: 12px;
+            line-height: 1.8;
+        }
+
+        .recent-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .recent-actions a,
+        .recent-actions button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 9px;
+            background: #edf2eb;
+            color: #52785c;
+            text-decoration: none;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .recent-actions button {
+            background: #f4eeee;
+            color: #9b6666;
+        }
+
+        @media (max-width: 600px) {
+            #recent-section {
+                margin: 25px 10px;
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>WALKABLE</h1>
+        <p>Find Your Perfect Walk</p>
+        <a href="/">HOME</a>
+    </header>
+
+    <main>
+
+        <section id="recent-section">
+
+            <h2>최근 검색 결과</h2>
+
+            <p id="recent-date">
+                마지막으로 검색한 장소를 보여드립니다.
+            </p>
+
+            <div id="recent-list"></div>
+
+            <div class="recent-actions">
+                <a href="/">다시 검색하기</a>
+                <button id="clear-recent">최근 결과 삭제</button>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        const recentList = document.getElementById('recent-list');
+        const recentDate = document.getElementById('recent-date');
+        const clearButton = document.getElementById('clear-recent');
+
+        // 장소 카드 생성
+        function createPlaceCard(place, index) {
+
+            const card = document.createElement('div');
+            card.className = 'trail-card';
+
+            const type = document.createElement('span');
+            type.className = 'place-type';
+            type.innerText = place.type || '장소';
+
+            const title = document.createElement('h3');
+            title.innerText =
+                `${index + 1}. ${place.name || '이름 정보 없음'}`;
+
+            const address = document.createElement('p');
+            address.innerText =
+                `📍 ${place.address || '주소 정보 없음'}`;
+
+            const description = document.createElement('p');
+            description.innerText = place.description || '';
+
+            card.appendChild(type);
+            card.appendChild(title);
+            card.appendChild(address);
+            card.appendChild(description);
+
+            // 도보 정보
+            const walkingInfo = document.createElement('div');
+            walkingInfo.className = 'walking-info';
+
+            const distanceItem = document.createElement('div');
+            distanceItem.className = 'walking-item';
+
+            const distanceLabel = document.createElement('small');
+            distanceLabel.innerText = '예상 도보 거리';
+
+            const distanceValue = document.createElement('strong');
+            distanceValue.innerText =
+                `${place.walkingDistance ?? '-'}km`;
+
+            distanceItem.appendChild(distanceLabel);
+            distanceItem.appendChild(distanceValue);
+
+            const timeItem = document.createElement('div');
+            timeItem.className = 'walking-item';
+
+            const timeLabel = document.createElement('small');
+            timeLabel.innerText = '예상 소요 시간';
+
+            const timeValue = document.createElement('strong');
+            timeValue.innerText =
+                place.walkingMinutes != null
+                    ? `약 ${place.walkingMinutes}분`
+                    : '정보 없음';
+
+            timeItem.appendChild(timeLabel);
+            timeItem.appendChild(timeValue);
+
+            walkingInfo.appendChild(distanceItem);
+            walkingInfo.appendChild(timeItem);
+
+            card.appendChild(walkingInfo);
+
+            // 화장실 정보
+            const toilet = document.createElement('span');
+            toilet.className = 'toilet-info';
+            toilet.innerText =
+                place.toilet === '있음'
+                    ? '화장실 있음'
+                    : '화장실 정보 없음';
+
+            card.appendChild(toilet);
+
+            // 추천 이유
+            const advantageBox = document.createElement('div');
+            advantageBox.className = 'advantage-box';
+
+            const advantageTitle = document.createElement('div');
+            advantageTitle.className = 'advantage-title';
+            advantageTitle.innerText = '추천 이유';
+
+            const advantageList = document.createElement('ul');
+            advantageList.className = 'advantage-list';
+
+            if (
+                Array.isArray(place.advantages) &&
+                place.advantages.length > 0
+            ) {
+                place.advantages.forEach(advantage => {
+                    const item = document.createElement('li');
+                    item.innerText = advantage;
+                    advantageList.appendChild(item);
+                });
+            } else {
+                const item = document.createElement('li');
+                item.innerText = '등록된 장소 정보를 확인해 주세요.';
+                advantageList.appendChild(item);
+            }
+
+            advantageBox.appendChild(advantageTitle);
+            advantageBox.appendChild(advantageList);
+
+            card.appendChild(advantageBox);
+
+            // 등록된 시설 정보
+            if (place.facilities) {
+                const facilities = document.createElement('p');
+                facilities.className = 'facility-info';
+                facilities.innerText =
+                    `등록된 시설: ${place.facilities}`;
+                card.appendChild(facilities);
+            }
+
+            // 숲길 길이와 난이도
+            if (place.type === '숲길') {
+
+                if (place.length != null) {
+                    const length = document.createElement('p');
+                    length.innerText =
+                        `숲길 길이: ${place.length}km`;
+                    card.appendChild(length);
+                }
+
+                if (place.difficulty) {
+                    const difficulty = document.createElement('p');
+                    difficulty.innerText =
+                        `난이도: ${place.difficulty}`;
+                    card.appendChild(difficulty);
+                }
+
+            }
+
+            return card;
+        }
+
+        // 최근 검색 결과 불러오기
+        function loadRecentResults() {
+
+            const savedData = localStorage.getItem(
+                'walkableRecentResults'
+            );
+
+            if (!savedData) {
+                showEmptyMessage();
+                return;
+            }
+
+            try {
+
+                const recentData = JSON.parse(savedData);
+
+                if (
+                    !recentData ||
+                    !Array.isArray(recentData.places) ||
+                    recentData.places.length === 0
+                ) {
+                    showEmptyMessage();
+                    return;
+                }
+
+                const savedDate = new Date(recentData.savedAt);
+
+                if (!Number.isNaN(savedDate.getTime())) {
+                    recentDate.innerText =
+                        `마지막 검색: ${savedDate.toLocaleString('ko-KR')}`;
+                }
+
+                recentList.innerHTML = '';
+
+                recentData.places.slice(0, 10).forEach((place, index) => {
+                    recentList.appendChild(
+                        createPlaceCard(place, index)
+                    );
+                });
+
+            } catch (error) {
+
+                console.error('최근 검색 결과 불러오기 오류:', error);
+                showEmptyMessage();
+
+            }
+
+        }
+
+        // 검색 결과가 없는 경우
+        function showEmptyMessage() {
+
+            recentList.innerHTML = '';
+
+            const empty = document.createElement('div');
+            empty.className = 'empty-message';
+            empty.innerText =
+                '아직 최근 검색 결과가 없어요.\n메인 페이지에서 내 주변 장소를 검색해 보세요!';
+
+            recentList.appendChild(empty);
+
+            recentDate.innerText =
+                '마지막으로 검색한 장소를 보여드립니다.';
+
+        }
+
+        // 최근 결과 삭제
+        clearButton.addEventListener('click', function() {
+
+            const savedData = localStorage.getItem(
+                'walkableRecentResults'
+            );
+
+            if (!savedData) {
+                alert('삭제할 최근 결과가 없습니다.');
+                return;
+            }
+
+            if (confirm('최근 검색 결과 10곳을 삭제할까요?')) {
+
+                localStorage.removeItem('walkableRecentResults');
+
+                loadRecentResults();
+
+            }
+
+        });
+
+        // 페이지 열릴 때 결과 표시
+        loadRecentResults();
+    </script>
+
+</body>
+</html>

@@ -8,14 +8,12 @@
 
     <link rel="stylesheet" href="/style.css">
 
-    <!-- Leaflet 지도 CSS -->
     <link
         rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     >
 
     <style>
-        /* 추천 결과 영역 */
         #recommend-section {
             max-width: 650px;
             margin: 35px auto;
@@ -37,7 +35,6 @@
             margin-bottom: 20px;
         }
 
-        /* 장소 카드 */
         .trail-card {
             padding: 20px;
             margin-top: 16px;
@@ -60,7 +57,6 @@
             word-break: keep-all;
         }
 
-        /* 장소 유형 */
         .place-type {
             display: inline-block;
             padding: 5px 11px;
@@ -71,7 +67,6 @@
             font-weight: bold;
         }
 
-        /* 도보 정보 */
         .walking-info {
             display: flex;
             flex-wrap: wrap;
@@ -100,7 +95,6 @@
             font-size: 16px;
         }
 
-        /* 화장실 정보 */
         .toilet-info {
             display: inline-block;
             margin: 3px 0 12px;
@@ -112,7 +106,6 @@
             font-weight: bold;
         }
 
-        /* 추천 이유 영역 */
         .advantage-box {
             margin-top: 12px;
             padding: 13px;
@@ -135,7 +128,6 @@
             line-height: 1.8;
         }
 
-        /* 시설 정보 */
         .facility-info {
             margin-top: 12px;
             padding-top: 10px;
@@ -144,7 +136,6 @@
             color: #829183 !important;
         }
 
-        /* 거리 계산 안내 */
         .walking-notice {
             margin-top: 20px;
             padding: 12px;
@@ -161,7 +152,6 @@
             padding: 20px;
         }
 
-        /* 위치 확인 영역 */
         #location-result {
             max-width: 450px;
             margin: 35px auto 0;
@@ -233,7 +223,7 @@
     <header>
         <h1>WALKABLE</h1>
         <p>Find Your Perfect Walk</p>
-        <a href="/trails">TRAILS</a>
+        <a href="/recent">최근 결과</a>
     </header>
 
     <main>
@@ -249,7 +239,6 @@
             내 위치 확인하기
         </button>
 
-        <!-- 위치 확인 결과 -->
         <div id="location-result" style="display:none;">
 
             <h3>현재 위치 확인 완료!</h3>
@@ -276,7 +265,6 @@
 
         </div>
 
-        <!-- 주변 장소 추천 결과 -->
         <section id="recommend-section" style="display:none;">
 
             <h2>내 주변 추천 장소</h2>
@@ -294,14 +282,12 @@
             <div class="walking-notice">
                 ※ 도보 거리는 실제 보행 경로가 아닌 위치 간 거리로 추정한 값입니다.
                 예상 시간은 평균 보행 속도 시속 4km를 기준으로 계산합니다.
-                장소 내부 산책 시간은 공원 면적 또는 숲길 길이를 바탕으로 한 추정값입니다.
             </div>
 
         </section>
 
     </main>
 
-    <!-- Leaflet 지도 JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
@@ -312,6 +298,19 @@
 
         const result = document.getElementById('location-result');
         const guide = document.getElementById('location-guide');
+
+        // 최근 검색 결과 저장
+        function saveRecentResults(places) {
+            const recentData = {
+                savedAt: new Date().toISOString(),
+                places: places.slice(0, 10)
+            };
+
+            localStorage.setItem(
+                'walkableRecentResults',
+                JSON.stringify(recentData)
+            );
+        }
 
         // 현재 위치 확인
         function getLocation() {
@@ -338,7 +337,6 @@
                     document.getElementById('location-button').style.display =
                         'none';
 
-                    // 지도 생성
                     if (!map) {
 
                         map = L.map('map').setView(selectedPosition, 16);
@@ -352,7 +350,6 @@
 
                         marker = L.marker(selectedPosition).addTo(map);
 
-                        // 위치 변경 모드에서 지도 클릭
                         map.on('click', function(e) {
 
                             if (isChangingLocation) {
@@ -383,7 +380,6 @@
 
                     setTimeout(() => map.invalidateSize(), 100);
 
-                    // 주변 공원 및 숲길 검색
                     searchNearbyTrails();
 
                 },
@@ -425,7 +421,6 @@
 
             map.getContainer().style.cursor = '';
 
-            // 변경한 위치 기준으로 다시 검색
             searchNearbyTrails();
 
         }
@@ -439,6 +434,136 @@
             document.getElementById('map-link').href =
                 `https://www.google.com/maps?q=${latitude},${longitude}`;
 
+        }
+
+        // 장소 카드 생성
+        function createPlaceCard(place, index) {
+
+            const card = document.createElement('div');
+            card.className = 'trail-card';
+
+            const type = document.createElement('span');
+            type.className = 'place-type';
+            type.innerText = place.type || '장소';
+
+            const title = document.createElement('h3');
+            title.innerText = `${index + 1}. ${place.name || '이름 정보 없음'}`;
+
+            const address = document.createElement('p');
+            address.innerText = `📍 ${place.address || '주소 정보 없음'}`;
+
+            const description = document.createElement('p');
+            description.innerText = place.description || '';
+
+            card.appendChild(type);
+            card.appendChild(title);
+            card.appendChild(address);
+            card.appendChild(description);
+
+            // 도보 정보
+            const walkingInfo = document.createElement('div');
+            walkingInfo.className = 'walking-info';
+
+            const distanceItem = document.createElement('div');
+            distanceItem.className = 'walking-item';
+
+            const distanceLabel = document.createElement('small');
+            distanceLabel.innerText = '예상 도보 거리';
+
+            const distanceValue = document.createElement('strong');
+            distanceValue.innerText =
+                `${place.walkingDistance ?? '-'}km`;
+
+            distanceItem.appendChild(distanceLabel);
+            distanceItem.appendChild(distanceValue);
+
+            const timeItem = document.createElement('div');
+            timeItem.className = 'walking-item';
+
+            const timeLabel = document.createElement('small');
+            timeLabel.innerText = '예상 소요 시간';
+
+            const timeValue = document.createElement('strong');
+            timeValue.innerText =
+                place.walkingMinutes != null
+                    ? `약 ${place.walkingMinutes}분`
+                    : '정보 없음';
+
+            timeItem.appendChild(timeLabel);
+            timeItem.appendChild(timeValue);
+
+            walkingInfo.appendChild(distanceItem);
+            walkingInfo.appendChild(timeItem);
+
+            card.appendChild(walkingInfo);
+
+            // 화장실 정보
+            const toilet = document.createElement('span');
+            toilet.className = 'toilet-info';
+            toilet.innerText =
+                place.toilet === '있음'
+                    ? '화장실 있음'
+                    : '화장실 정보 없음';
+
+            card.appendChild(toilet);
+
+            // 추천 이유
+            const advantageBox = document.createElement('div');
+            advantageBox.className = 'advantage-box';
+
+            const advantageTitle = document.createElement('div');
+            advantageTitle.className = 'advantage-title';
+            advantageTitle.innerText = '추천 이유';
+
+            const advantageList = document.createElement('ul');
+            advantageList.className = 'advantage-list';
+
+            if (
+                Array.isArray(place.advantages) &&
+                place.advantages.length > 0
+            ) {
+                place.advantages.forEach(advantage => {
+                    const item = document.createElement('li');
+                    item.innerText = advantage;
+                    advantageList.appendChild(item);
+                });
+            } else {
+                const item = document.createElement('li');
+                item.innerText = '등록된 장소 정보를 확인해 주세요.';
+                advantageList.appendChild(item);
+            }
+
+            advantageBox.appendChild(advantageTitle);
+            advantageBox.appendChild(advantageList);
+
+            card.appendChild(advantageBox);
+
+            // 등록된 시설 정보
+            if (place.facilities) {
+                const facilities = document.createElement('p');
+                facilities.className = 'facility-info';
+                facilities.innerText = `등록된 시설: ${place.facilities}`;
+                card.appendChild(facilities);
+            }
+
+            // 숲길 길이와 난이도
+            if (place.type === '숲길') {
+
+                if (place.length != null) {
+                    const length = document.createElement('p');
+                    length.innerText = `숲길 길이: ${place.length}km`;
+                    card.appendChild(length);
+                }
+
+                if (place.difficulty) {
+                    const difficulty = document.createElement('p');
+                    difficulty.innerText = `난이도: ${place.difficulty}`;
+                    card.appendChild(difficulty);
+                }
+
+            }
+
+            return card;
         }
 
         // 주변 공원 및 숲길 검색
@@ -457,9 +582,7 @@
                 document.getElementById('recommend-message');
 
             recommendSection.style.display = 'block';
-
             loading.style.display = 'block';
-
             trailList.innerHTML = '';
 
             message.innerText =
@@ -467,7 +590,6 @@
 
             try {
 
-                // 서버에 현재 위치 전달
                 const response = await fetch('/api/nearby-trails', {
 
                     method: 'POST',
@@ -491,204 +613,24 @@
 
                 loading.style.display = 'none';
 
-                // 검색 결과가 없는 경우
                 if (!data.success || !data.places || data.places.length === 0) {
 
                     message.innerText =
                         '주변에 등록된 공원이나 숲길이 없어요.';
 
                     return;
-
                 }
+
+                // 가장 최근 검색 결과 10곳 저장
+                saveRecentResults(data.places);
 
                 message.innerText =
                     `주변에서 찾은 장소 ${data.places.length}곳을 소개합니다.`;
 
-                // 장소 목록 출력
-                data.places.forEach((place, index) => {
-
-                    const card = document.createElement('div');
-
-                    card.className = 'trail-card';
-
-                    // 장소 종류
-                    const type = document.createElement('span');
-                    type.className = 'place-type';
-
-                    if (place.type === '숲길') {
-                        type.innerText = '숲길';
-                    } else {
-                        type.innerText = place.type;
-                    }
-
-                    // 장소 이름
-                    const title = document.createElement('h3');
-                    title.innerText = `${index + 1}. ${place.name}`;
-
-                    // 주소
-                    const address = document.createElement('p');
-                    address.innerText = `📍 ${place.address}`;
-
-                    // 설명
-                    const description = document.createElement('p');
-                    description.innerText = place.description;
-
-                    card.appendChild(type);
-                    card.appendChild(title);
-                    card.appendChild(address);
-                    card.appendChild(description);
-
-                    // 도보 거리와 예상 시간
-                    const walkingInfo = document.createElement('div');
-                    walkingInfo.className = 'walking-info';
-
-                    // 목적지까지 거리
-                    const distanceItem = document.createElement('div');
-                    distanceItem.className = 'walking-item';
-
-                    const distanceLabel = document.createElement('small');
-                    distanceLabel.innerText = '예상 도보 거리';
-
-                    const distanceValue = document.createElement('strong');
-                    distanceValue.innerText =
-                        `${place.walkingDistance ?? '-'}km`;
-
-                    distanceItem.appendChild(distanceLabel);
-                    distanceItem.appendChild(distanceValue);
-
-                    // 목적지까지 이동 시간
-                    const timeItem = document.createElement('div');
-                    timeItem.className = 'walking-item';
-
-                    const timeLabel = document.createElement('small');
-                    timeLabel.innerText = '목적지까지 소요 시간';
-
-                    const timeValue = document.createElement('strong');
-                    timeValue.innerText =
-                        place.walkingMinutes != null
-                            ? `약 ${place.walkingMinutes}분`
-                            : '정보 없음';
-
-                    timeItem.appendChild(timeLabel);
-                    timeItem.appendChild(timeValue);
-
-                    walkingInfo.appendChild(distanceItem);
-                    walkingInfo.appendChild(timeItem);
-
-                    // 장소 내부 산책 예상 시간
-                    if (place.estimatedWalkMinutes != null) {
-
-                        const insideTimeItem = document.createElement('div');
-                        insideTimeItem.className = 'walking-item';
-
-                        const insideTimeLabel = document.createElement('small');
-                        insideTimeLabel.innerText = '장소 내부 예상 산책 시간';
-
-                        const insideTimeValue = document.createElement('strong');
-                        insideTimeValue.innerText =
-                            `약 ${place.estimatedWalkMinutes}분`;
-
-                        insideTimeItem.appendChild(insideTimeLabel);
-                        insideTimeItem.appendChild(insideTimeValue);
-
-                        walkingInfo.appendChild(insideTimeItem);
-
-                    }
-
-                    card.appendChild(walkingInfo);
-
-                    // 화장실 정보
-                    const toilet = document.createElement('span');
-                    toilet.className = 'toilet-info';
-
-                    toilet.innerText =
-                        place.toilet === '있음'
-                            ? '화장실 있음'
-                            : '화장실 정보 없음';
-
-                    card.appendChild(toilet);
-
-                    // 추천 이유
-                    const advantageBox = document.createElement('div');
-                    advantageBox.className = 'advantage-box';
-
-                    const advantageTitle = document.createElement('div');
-                    advantageTitle.className = 'advantage-title';
-                    advantageTitle.innerText = '추천 이유';
-
-                    const advantageList = document.createElement('ul');
-                    advantageList.className = 'advantage-list';
-
-                    if (
-                        Array.isArray(place.advantages) &&
-                        place.advantages.length > 0
-                    ) {
-
-                        place.advantages.forEach(advantage => {
-
-                            const item = document.createElement('li');
-                            item.innerText = advantage;
-
-                            advantageList.appendChild(item);
-
-                        });
-
-                    } else {
-
-                        const item = document.createElement('li');
-                        item.innerText = '등록된 장소 정보를 확인해 주세요.';
-
-                        advantageList.appendChild(item);
-
-                    }
-
-                    advantageBox.appendChild(advantageTitle);
-                    advantageBox.appendChild(advantageList);
-
-                    card.appendChild(advantageBox);
-
-                    // 등록된 시설 정보
-                    if (place.facilities) {
-
-                        const facilities = document.createElement('p');
-                        facilities.className = 'facility-info';
-
-                        facilities.innerText =
-                            `등록된 시설: ${place.facilities}`;
-
-                        card.appendChild(facilities);
-
-                    }
-
-                    // 숲길 길이와 난이도
-                    if (place.type === '숲길') {
-
-                        if (place.length != null) {
-
-                            const length = document.createElement('p');
-
-                            length.innerText =
-                                `숲길 길이: ${place.length}km`;
-
-                            card.appendChild(length);
-
-                        }
-
-                        if (place.difficulty) {
-
-                            const difficulty = document.createElement('p');
-
-                            difficulty.innerText =
-                                `난이도: ${place.difficulty}`;
-
-                            card.appendChild(difficulty);
-
-                        }
-
-                    }
-
-                    trailList.appendChild(card);
-
+                data.places.slice(0, 10).forEach((place, index) => {
+                    trailList.appendChild(
+                        createPlaceCard(place, index)
+                    );
                 });
 
             } catch (error) {

@@ -58,7 +58,6 @@ function getParkAdvantages(park) {
         park.other_facilities
     ].filter(Boolean).join(' ');
 
-    // 공원 종류에 따른 특징
     if (type.includes('근린공원')) {
         advantages.push('동네에서 산책과 휴식을 즐기기 좋은 공원');
     } else if (type.includes('소공원')) {
@@ -70,12 +69,11 @@ function getParkAdvantages(park) {
     } else if (type.includes('역사공원')) {
         advantages.push('역사·문화 공간을 함께 둘러보기 좋은 공원');
     } else if (type.includes('문화공원')) {
-        advantages.push('문화와 휴식을 함께 즐길 수 있는 공원');
+        advantages.push('문화와 휴식을 함께 즐기기 좋은 공원');
     } else {
         advantages.push('주변에서 가볍게 쉬어가기 좋은 공원');
     }
 
-    // 등록된 시설에 따른 특징
     if (facilityText.includes('운동') || facilityText.includes('체육')) {
         advantages.push('운동시설 이용 가능');
     }
@@ -114,9 +112,9 @@ app.get('/', (req, res) => {
     res.render('index');
 });
 
-// 산책로 페이지
-app.get('/trails', (req, res) => {
-    res.render('trails');
+// 최근 검색 결과 페이지
+app.get('/recent', (req, res) => {
+    res.render('recent');
 });
 
 // 현재 위치 주변 공원·숲길 추천
