@@ -6,13 +6,17 @@ const { Pool } = require('pg');
 let pool = null;
 
 async function connectDB() {
-    if (!process.env.DATABASE_URL) {
-        throw new Error('DATABASE_URL 환경 변수가 설정되지 않았습니다.');
+    const databaseUrl =
+        process.env.DATABASE_URL ||
+        process.env.WALKABLE_NEON_DATABASE_URL;
+
+    if (!databaseUrl) {
+        throw new Error('Neon 데이터베이스 환경변수가 설정되지 않았습니다.');
     }
 
     if (!pool) {
         pool = new Pool({
-            connectionString: process.env.DATABASE_URL,
+            connectionString: databaseUrl,
             ssl: {
                 rejectUnauthorized: false
             },
@@ -27,8 +31,6 @@ async function connectDB() {
     }
 
     await pool.query('SELECT 1');
-
-    console.log('Neon PostgreSQL 연결 성공!');
 
     return { pool };
 }
