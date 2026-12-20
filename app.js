@@ -4,7 +4,7 @@ const path = require('path');
 const connectDB = require('./database/db');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -306,7 +306,7 @@ app.post('/api/nearby-trails', async (req, res) => {
     }
 });
 
-// 서버 실행
+// 로컬 환경에서만 서버 실행
 async function startServer() {
     try {
         await connectDB();
@@ -319,4 +319,9 @@ async function startServer() {
     }
 }
 
-startServer();
+// Vercel에서는 Express 앱을 내보내서 실행
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = app;
